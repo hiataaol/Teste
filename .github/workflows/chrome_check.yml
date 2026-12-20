@@ -1,68 +1,77 @@
-name: Chrome Check
-
+# A bateria do Chrome na nuvem, disparada pelo celular (patch 64, decisão 70; o passo a passo está no COMANDOS.md).
+# Serve para os dois jeitos de pôr o projeto no repositório: a árvore inteira na raiz, ou só o zip da entrega
+# (estudo_dirigido_consolidado_*.zip) enviado pelo navegador; no segundo caso, o zip mais novo é descompactado aqui.
+name: Bateria no Chrome
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - '**.zip'
-
 jobs:
-  validar:
+  chrome:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
-      - name: Baixar repositorio
-        uses: actions/checkout@v4
-
-      - name: Configurar Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
         with:
           node-version: '20'
-
-      - name: Configurar Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - name: Instalar dependencias Python
-        run: pip install --quiet numpy sympy
-
-      - name: Descompactar zip e rodar Chrome
+      - name: Achar o projeto (a árvore na raiz ou o zip da entrega)
         run: |
-          set -e
-          ZIP=$(ls -t *.zip 2>/dev/null | head -n 1 || true)
-          if [ -z "$ZIP" ]; then
-            echo "Nenhum arquivo .zip encontrado na raiz do repositorio."
-            exit 1
+          if [ -f ferr/rodar_chrome_local.py ]; then
+            echo "PROJ=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          else
+            Z=$(ls -t estudo_dirigido_consolidado_*.zip 2>/dev/null | head -1)
+            if [ -z "$Z" ]; then echo "Não achei ferr/ nem o zip da entrega na raiz do repositório."; exit 1; fi
+            echo "Descompactando $Z"
+            mkdir -p projeto && unzip -q "$Z" -d projeto
+            echo "PROJ=$GITHUB_WORKSPACE/projeto" >> "$GITHUB_ENV"
           fi
-          echo "Usando pacote: $ZIP"
-          rm -rf work saida_chrome
-          mkdir -p work saida_chrome
-          unzip -q "$ZIP" -d work
-          MANIF=$(find work -name "MANIFESTO_ENTREGA.txt" | head -n 1 || true)
-          if [ -z "$MANIF" ]; then
-            echo "MANIFESTO_ENTREGA.txt nao encontrado dentro do zip."
-            exit 1
-          fi
-          ROOT=$(dirname "$MANIF")
-          cd "$ROOT"
-          python3 -I ferr/verifica_entrega.py --manifesto MANIFESTO_ENTREGA.txt
-          mkdir -p ferr/.pw
-          set +e
-          python3 ferr/rodar_chrome_local.py
-          RC=$?
-          set -e
-          cp -r dist/chrome_* "$GITHUB_WORKSPACE/saida_chrome/" 2>/dev/null || true
-          if ls dist/chrome_*/RESUMO.txt >/dev/null 2>&1; then
-            echo '```text' >> "$GITHUB_STEP_SUMMARY"
-            cat dist/chrome_*/RESUMO.txt >> "$GITHUB_STEP_SUMMARY"
-            echo '```' >> "$GITHUB_STEP_SUMMARY"
-          fi
-          exit $RC
-
-      - name: Salvar capturas e logs
+      - name: Achar o Chrome (ou instalar o Chromium)
+        run: |
+          C=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)
+          if [ -z "$C" ]; then sudo apt-get update && sudo apt-get install -y chromium-browser; C=$(command -v chromium-browser || command -v chromium); fi
+          echo "CHROME=$C" >> "$GITHUB_ENV"
+          "$C" --version
+      - name: Bibliotecas do Python que a bateria usa
+        run: python3 -m pip install --quiet numpy sympy
+      - name: Conferir a entrega (manifesto e SHA-256)
+        working-directory: ${{ env.PROJ }}
+        run: python3 -I ferr/verifica_entrega.py --manifesto MANIFESTO_ENTREGA.txt
+      - name: Bateria inteira no Chrome
+        working-directory: ${{ env.PROJ }}
+        run: python3 ferr/rodar_chrome_local.py
+      - name: Publicar o resultado (RESUMO.txt, logs, capturas e PDFs)
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: resultado-chrome
-          path: saida_chrome
-          if-no-files-found: ignore
+          name: chrome_resultados
+          path: ${{ env.PROJ }}/dist/chrome_*/
+          if-no-files-found: warn
+```[span_12](start_span)[span_12](end_span)
+
+6. Toque no botão verde **`Commit changes...`** no topo direito.
+7. Vai abrir uma janelinha de confirmação — toque de novo no botão verde **`Commit changes`**.
+   *(Se por acaso você tiver apagado esse arquivo antes, é só ir em **`Code`** → **`+`** → **`Create new file`**, digitar exatamente `.github/workflows/chrome_check.yml` no campo do nome, colar o bloco acima e dar **`Commit changes`**.)*
+
+---
+
+### Passo 3 — Apertar o botão para ligar o Chrome
+
+1. No menu superior do repositório, toque em **`More`** → **`Actions`**[span_13](start_span)[span_13](end_span).
+2. Toque em **`All workflows`** (ou no menu lateral esquerdo, se aparecer) e selecione **`Bateria no Chrome`**[span_14](start_span)[span_14](end_span)[span_15](start_span)[span_15](end_span)[span_16](start_span)[span_16](end_span).
+   *(Se `Bateria no Chrome` já aparecer clicável na tela, toque direto nele.)*
+3. Vai aparecer uma faixa com o botão **`Run workflow ▾`**. Toque nele[span_17](start_span)[span_17](end_span).
+4. Vai abrir uma caixinha pequena com um botão verde **`Run workflow`**. Toque no botão verde[span_18](start_span)[span_18](end_span).
+5. Aguarde uns 5 a 10 segundos e recarregue a página: vai aparecer uma nova linha **`Bateria no Chrome`** com uma bolinha amarela girando. Agora o servidor do GitHub está rodando o Chrome para você (costuma levar entre 5 e 15 minutos porque passa pelos dois robôs, modo claro, escuro e impressão).
+
+---
+
+### Passo 4 — Baixar o resultado e trazer aqui
+
+1. Quando a bolinha deixar de girar e ficar **verde (✓)** — ou **vermelha (✕)**, se o Chrome achar alguma falha —, toque no título **`Bateria no Chrome`** dessa execução.
+2. Role a página até lá embaixo, na área **`Artifacts`**.
+3. Toque em **`chrome_resultados`**[span_19](start_span)[span_19](end_span)[span_20](start_span)[span_20](end_span). O navegador vai baixar um arquivo `.zip` para o seu iPhone.
+4. Abra o app **Arquivos** do iPhone, toque nesse `chrome_resultados.zip` para descompactar e me envie aqui o **`RESUMO.txt`** (e, se ficar vermelho, o **`bateria.log`** da fase que falhou)[span_21](start_span)[span_21](end_span)[span_22](start_span)[span_22](end_span).
+
+Se em qualquer um desses 4 passos a tela do seu celular mostrar algo diferente do que eu descrevi, tira um print e manda aqui na hora que eu te guio exatamente no próximo toque.
