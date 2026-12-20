@@ -48,30 +48,3 @@ jobs:
           name: chrome_resultados
           path: ${{ env.PROJ }}/dist/chrome_*/
           if-no-files-found: warn
-```[span_12](start_span)[span_12](end_span)
-
-6. Toque no botão verde **`Commit changes...`** no topo direito.
-7. Vai abrir uma janelinha de confirmação — toque de novo no botão verde **`Commit changes`**.
-   *(Se por acaso você tiver apagado esse arquivo antes, é só ir em **`Code`** → **`+`** → **`Create new file`**, digitar exatamente `.github/workflows/chrome_check.yml` no campo do nome, colar o bloco acima e dar **`Commit changes`**.)*
-
----
-
-### Passo 3 — Apertar o botão para ligar o Chrome
-
-1. No menu superior do repositório, toque em **`More`** → **`Actions`**[span_13](start_span)[span_13](end_span).
-2. Toque em **`All workflows`** (ou no menu lateral esquerdo, se aparecer) e selecione **`Bateria no Chrome`**[span_14](start_span)[span_14](end_span)[span_15](start_span)[span_15](end_span)[span_16](start_span)[span_16](end_span).
-   *(Se `Bateria no Chrome` já aparecer clicável na tela, toque direto nele.)*
-3. Vai aparecer uma faixa com o botão **`Run workflow ▾`**. Toque nele[span_17](start_span)[span_17](end_span).
-4. Vai abrir uma caixinha pequena com um botão verde **`Run workflow`**. Toque no botão verde[span_18](start_span)[span_18](end_span).
-5. Aguarde uns 5 a 10 segundos e recarregue a página: vai aparecer uma nova linha **`Bateria no Chrome`** com uma bolinha amarela girando. Agora o servidor do GitHub está rodando o Chrome para você (costuma levar entre 5 e 15 minutos porque passa pelos dois robôs, modo claro, escuro e impressão).
-
----
-
-### Passo 4 — Baixar o resultado e trazer aqui
-
-1. Quando a bolinha deixar de girar e ficar **verde (✓)** — ou **vermelha (✕)**, se o Chrome achar alguma falha —, toque no título **`Bateria no Chrome`** dessa execução.
-2. Role a página até lá embaixo, na área **`Artifacts`**.
-3. Toque em **`chrome_resultados`**[span_19](start_span)[span_19](end_span)[span_20](start_span)[span_20](end_span). O navegador vai baixar um arquivo `.zip` para o seu iPhone.
-4. Abra o app **Arquivos** do iPhone, toque nesse `chrome_resultados.zip` para descompactar e me envie aqui o **`RESUMO.txt`** (e, se ficar vermelho, o **`bateria.log`** da fase que falhou)[span_21](start_span)[span_21](end_span)[span_22](start_span)[span_22](end_span).
-
-Se em qualquer um desses 4 passos a tela do seu celular mostrar algo diferente do que eu descrevi, tira um print e manda aqui na hora que eu te guio exatamente no próximo toque.
