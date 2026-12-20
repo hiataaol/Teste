@@ -1,47 +1,75 @@
-# A bateria do Chrome na nuvem, disparada pelo celular (patch 64, decisão 70; o passo a passo está no COMANDOS.md).
-# Serve para os dois jeitos de pôr o projeto no repositório: a árvore inteira na raiz, ou só o zip da entrega
-# (estudo_dirigido_consolidado_*.zip) enviado pelo navegador; no segundo caso, o zip mais novo é descompactado aqui.
 name: Bateria no Chrome
 on:
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   chrome:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - name: Baixar repositorio
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Achar o projeto (a árvore na raiz ou o zip da entrega)
+      - name: Achar o projeto
         run: |
+          cd repo
           if [ -f ferr/rodar_chrome_local.py ]; then
-            echo "PROJ=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            echo "PROJ=$GITHUB_WORKSPACE/repo" >> "$GITHUB_ENV"
           else
-            Z=$(ls -t estudo_dirigido_consolidado_*.zip 2>/dev/null | head -1)
-            if [ -z "$Z" ]; then echo "Não achei ferr/ nem o zip da entrega na raiz do repositório."; exit 1; fi
+            Z=$(find . -maxdepth 1 -name "estudo_dirigido_consolidado_*.zip" | sort | tail -n 1 || true)
+            if [ -z "$Z" ]; then
+              Z=$(find . -maxdepth 1 -name "*.zip" | sort | tail -n 1 || true)
+            fi
+            if [ -z "$Z" ]; then
+              echo "Nao achei ferr/ nem nenhum .zip na raiz do repositorio."
+              ls -la
+              exit 1
+            fi
             echo "Descompactando $Z"
-            mkdir -p projeto && unzip -q "$Z" -d projeto
-            echo "PROJ=$GITHUB_WORKSPACE/projeto" >> "$GITHUB_ENV"
+            mkdir -p "$GITHUB_WORKSPACE/projeto"
+            unzip -q "$Z" -d "$GITHUB_WORKSPACE/projeto"
+            MANIF=$(find "$GITHUB_WORKSPACE/projeto" -name "MANIFESTO_ENTREGA.txt" | head -n 1 || true)
+            if [ -n "$MANIF" ]; then
+              echo "PROJ=$(dirname "$MANIF")" >> "$GITHUB_ENV"
+            else
+              echo "PROJ=$GITHUB_WORKSPACE/projeto" >> "$GITHUB_ENV"
+            fi
           fi
-      - name: Achar o Chrome (ou instalar o Chromium)
+      - name: Achar o Chrome ou instalar Chromium
         run: |
           C=$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)
-          if [ -z "$C" ]; then sudo apt-get update && sudo apt-get install -y chromium-browser; C=$(command -v chromium-browser || command -v chromium); fi
+          if [ -z "$C" ]; then
+            sudo apt-get update && sudo apt-get install -y chromium-browser
+            C=$(command -v chromium-browser || command -v chromium)
+          fi
           echo "CHROME=$C" >> "$GITHUB_ENV"
           "$C" --version
-      - name: Bibliotecas do Python que a bateria usa
+      - name: Instalar numpy e sympy
         run: python3 -m pip install --quiet numpy sympy
-      - name: Conferir a entrega (manifesto e SHA-256)
+      - name: Conferir entrega
         working-directory: ${{ env.PROJ }}
         run: python3 -I ferr/verifica_entrega.py --manifesto MANIFESTO_ENTREGA.txt
       - name: Bateria inteira no Chrome
         working-directory: ${{ env.PROJ }}
         run: python3 ferr/rodar_chrome_local.py
-      - name: Publicar o resultado (RESUMO.txt, logs, capturas e PDFs)
+      - name: Mostrar RESUMO na pagina
+        if: always()
+        run: |
+          if ls "${PROJ}"/dist/chrome_*/RESUMO.txt >/dev/null 2>&1; then
+            printf '~~~text\n' >> "$GITHUB_STEP_SUMMARY"
+            cat "${PROJ}"/dist/chrome_*/RESUMO.txt >> "$GITHUB_STEP_SUMMARY"
+            printf '~~~\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Publicar resultado
         if: always()
         uses: actions/upload-artifact@v4
         with:
