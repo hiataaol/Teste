@@ -1,1 +1,68 @@
+name: Chrome Check
 
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.zip'
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias Python
+        run: pip install --quiet numpy sympy
+
+      - name: Descompactar zip e rodar Chrome
+        run: |
+          set -e
+          ZIP=$(ls -t *.zip 2>/dev/null | head -n 1 || true)
+          if [ -z "$ZIP" ]; then
+            echo "Nenhum arquivo .zip encontrado na raiz do repositorio."
+            exit 1
+          fi
+          echo "Usando pacote: $ZIP"
+          rm -rf work saida_chrome
+          mkdir -p work saida_chrome
+          unzip -q "$ZIP" -d work
+          MANIF=$(find work -name "MANIFESTO_ENTREGA.txt" | head -n 1 || true)
+          if [ -z "$MANIF" ]; then
+            echo "MANIFESTO_ENTREGA.txt nao encontrado dentro do zip."
+            exit 1
+          fi
+          ROOT=$(dirname "$MANIF")
+          cd "$ROOT"
+          python3 -I ferr/verifica_entrega.py --manifesto MANIFESTO_ENTREGA.txt
+          mkdir -p ferr/.pw
+          set +e
+          python3 ferr/rodar_chrome_local.py
+          RC=$?
+          set -e
+          cp -r dist/chrome_* "$GITHUB_WORKSPACE/saida_chrome/" 2>/dev/null || true
+          if ls dist/chrome_*/RESUMO.txt >/dev/null 2>&1; then
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            cat dist/chrome_*/RESUMO.txt >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $RC
+
+      - name: Salvar capturas e logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultado-chrome
+          path: saida_chrome
+          if-no-files-found: ignore
